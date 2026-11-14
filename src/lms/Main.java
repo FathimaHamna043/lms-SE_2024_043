@@ -1,3 +1,4 @@
+package lms;
 import lms.model.Book;
 import lms.model.DVD;
 import lms.model.Staff;
