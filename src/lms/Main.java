@@ -4,6 +4,7 @@ import lms.model.DVD;
 import lms.model.Staff;
 import lms.model.Student;
 import lms.service.Library;
+import lms.model.Magazine;
 
 public class Main {
     public static void main(String[] args) {
@@ -12,25 +13,35 @@ public class Main {
         Book b1 = new Book("B001", "Clean Code", "Robert C. Martin");
         Book b2 = new Book("B002", "Effective Java", "Joshua Bloch");
         DVD d1 = new DVD("D001", "Introduction to Algorithms",120);
-
+        Magazine mag = new Magazine("G001", "Software Weekly", 42);
 
         library.addItem(b1);
         library.addItem(b2);
         library.addItem(d1);
+        library.addItem(mag);
 
-        library.addMember(new Student("M001", "Nadeesha Perera"));
-        library.addMember(new Staff("M002", "Mr. Kasun Silva"));
+        Student nadeesha = new Student("M001", "Nadeesha Perera");
+        Staff kasun = new Staff("M002", "Mr. Kasun Silva");
+        library.addMember(nadeesha);
+        library.addMember(kasun);
 
-        library.listItems();
-        library.listMembers();
+        // Abstract method: three classes, three different fee rules
         library.printAllLateFees(3);
 
-        library.streamIfPossible(b1);
-        library.streamIfPossible(d1);
-        try {
-            new Book("B003", "", "Unknown Author");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Rejected invalid book: " + e.getMessage());
-        }
+        // Loanable interface
+        System.out.println("--- Loans ---");
+        library.lend(b1, nadeesha);
+        library.lend(b2, kasun);   // refused: already on loan
+        library.lend(d1, kasun);
+        library.lend(mag, kasun);
+
+        // Reservable interface: only Book qualifies
+        System.out.println("--- Reservations ---");
+        library.reserveIfPossible(b2, kasun);
+        library.reserveIfPossible(d1, nadeesha);
+
+        // Comparable
+        library.printMembersByActivity();
     }
+
 }
