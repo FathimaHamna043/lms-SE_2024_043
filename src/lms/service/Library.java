@@ -1,5 +1,7 @@
 package lms.service;
 
+import lms.exception.ItemNotAvailableException;
+import lms.exception.MemberNotFoundException;
 import lms.model.DVD;
 import lms.model.Book;
 import lms.model.LibraryItem;
@@ -44,8 +46,34 @@ public class Library {
         }
     }
     /** Parameter is the INTERFACE Loanable, so anything loanable works here. */
-    public void lend(Loanable thing, Member member) {
+    public void lend(Loanable thing, Member member) throws ItemNotAvailableException{
         thing.loan(member);
+    }
+    public Member findMember(String memberId) {
+        for (Member member : members) {
+            if (member.getMemberId().equals(memberId)) {
+                return member;
+            }
+        }
+        throw new MemberNotFoundException(memberId);
+    }
+
+    public LibraryItem findItem(String itemId) throws ItemNotAvailableException {
+        for (LibraryItem item : items) {
+            if (item.getId().equals(itemId)) {
+                return item;
+            }
+        }
+        throw new ItemNotAvailableException("No item with id '" + itemId + "'");
+    }
+    public void borrowItem(String itemId, String memberId) throws ItemNotAvailableException {
+        Member member = findMember(memberId);
+        LibraryItem item = findItem(itemId);
+        lend(item, member);
+    }
+
+    public void returnItem(String itemId) throws ItemNotAvailableException {
+        findItem(itemId).returnItem();
     }
 
     /** Checks for the INTERFACE (not Book), so future Reservable classes work unchanged. */
