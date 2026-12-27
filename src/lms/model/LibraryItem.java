@@ -16,7 +16,7 @@ public abstract class LibraryItem implements Loanable{
     public String getId() { return id; }
     public String getTitle() { return title; }
     public boolean isBorrowed() { return isBorrowed; }
-
+    public Member getBorrower() { return borrower; }          // NEW
     public void setId(String id) {
         if (id == null || id.trim().isEmpty())
             throw new IllegalArgumentException("Id cannot be blank");
@@ -41,7 +41,6 @@ public abstract class LibraryItem implements Loanable{
             isBorrowed = true;
             borrower = member;
             member.incrementBorrowedCount();
-            System.out.println(title + " loaned to " + member.getName());
         }
     }
 
@@ -53,11 +52,11 @@ public abstract class LibraryItem implements Loanable{
         borrower.decrementBorrowedCount();
         borrower = null;
         isBorrowed = false;
-        System.out.println(title + " returned.");
+
     }
 
     /** No body: each subclass MUST define its own late-fee rule. */
-    public void borrowItem() { isBorrowed = true; }
+
     public abstract double calculateLateFee(int daysLate) ;
 
     @Override

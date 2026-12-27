@@ -21,6 +21,15 @@ public class Library {
     public void addItem(LibraryItem item) { items.add(item); }
     public void addMember(Member member) { members.add(member); }
 
+    /** True if an item with this id is already in the library. */
+    public boolean hasItem(String id) {
+        for (LibraryItem item : items) {
+            if (item.getId().equals(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
     public void listItems() {
         System.out.println("--- Items in the library ---");
         for (LibraryItem item : items) System.out.println(item);

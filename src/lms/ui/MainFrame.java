@@ -1,17 +1,20 @@
 package lms.ui;
 
+import lms.exception.ItemNotAvailableException;      // NEW
+import lms.exception.MemberNotFoundException;        // NEW
 import lms.model.Book;
 import lms.model.DVD;
 import lms.model.LibraryItem;
 import lms.model.Magazine;
-import lms.service.Library;
+import lms.model.Member;                             // NEW
+import lms.service.LibraryController;                // CHANGED (was: import lms.service.Library;)
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 
 /**
- * MainFrame - Week 8 (GUI I): layouts and widgets only.
+ * MainFrame - Week 9 (GUI II): events, dialogs and MVC.
  *
  * BorderLayout - the whole window (North, West, Center, South)
  * GridLayout   - the add-item form (label and field in each row)
@@ -20,8 +23,9 @@ import java.awt.*;
  * The buttons do nothing yet. Events are added next week.
  */
 public class MainFrame extends JFrame {
-    private final Library library;
+    private final LibraryController controller;      // CHANGED (was: private final Library library;)
     private final DefaultTableModel tableModel;
+    private final JTable table;                      // NEW (the table is now a field)
 
     // Widgets are created in the field declarations so they are never null in the constructor.
     private final JTextField idField = new JTextField(12);
@@ -29,17 +33,22 @@ public class MainFrame extends JFrame {
     private final JTextField detailField = new JTextField(12);
     private final JComboBox<String> typeBox =
             new JComboBox<>(new String[]{"Book", "DVD", "Magazine"});
-
+    private final JComboBox<String> memberBox = new JComboBox<>();    // NEW
     private final JButton addButton = new JButton("Add Item");
     private final JButton borrowButton = new JButton("Borrow");
     private final JButton returnButton = new JButton("Return");
     private final JLabel statusLabel = new JLabel(" Ready");
 
-    public MainFrame(Library library) {
+    public MainFrame(LibraryController controller) {
         super("Library Management System");
-        this.library = library;
+        this.controller = controller;
         this.tableModel = new DefaultTableModel(
-                new String[]{"ID", "Title", "Type", "Detail", "Status"}, 0);
+                new String[]{"ID", "Title", "Type", "Detail", "Status"}, 0) {
+            public boolean isCellEditable(int row, int column) {      // NEW
+                return false; // the table is for reading only        // NEW
+            }
+        };
+        this.table = new JTable(tableModel);                          // NEW
 
         setLayout(new BorderLayout());
         add(createHeading(), BorderLayout.NORTH);
@@ -47,9 +56,11 @@ public class MainFrame extends JFrame {
         add(createTablePanel(), BorderLayout.CENTER);
         add(createBottomPanel(), BorderLayout.SOUTH);
 
+        wireEvents();  //NEW
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(820, 460);
+        setSize(920, 460);     // CHANGED (was: 820)
         setLocationRelativeTo(null); // centre on the screen
+        loadMembers();   //NEW
         refreshTable();
     }
 
@@ -80,10 +91,11 @@ public class MainFrame extends JFrame {
 
     // ---- CENTER: table ----
     private JScrollPane createTablePanel() {
-        JTable table = new JTable(tableModel);
         table.setRowHeight(24);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);          // NEW
         table.getColumnModel().getColumn(1).setPreferredWidth(200);
         table.getColumnModel().getColumn(3).setPreferredWidth(140);
+        table.getColumnModel().getColumn(4).setPreferredWidth(190);           // NEW
         // The JScrollPane is what shows the column headers and the scroll bar.
         return new JScrollPane(table);
     }
@@ -91,6 +103,8 @@ public class MainFrame extends JFrame {
     // ---- SOUTH: status on the left, buttons on the right ----
     private JPanel createBottomPanel() {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 6));
+        buttons.add(new JLabel("Member:"));                           // NEW
+        buttons.add(memberBox);                                       // NEW
         buttons.add(borrowButton);
         buttons.add(returnButton);
 
@@ -99,17 +113,101 @@ public class MainFrame extends JFrame {
         south.add(buttons, BorderLayout.EAST);
         return south;
     }
+    // ---- events: when this happens, run that ----                                    // NEW
+    private void wireEvents() {
+        addButton.addActionListener(e -> onAdd());
+        borrowButton.addActionListener(e -> onBorrow());
+        returnButton.addActionListener(e -> onReturn());
+    }
 
+    private void onAdd() {
+        try {
+            controller.addItem((String) typeBox.getSelectedItem(),
+                    idField.getText().trim(), titleField.getText(), detailField.getText());
+            setStatus("Added " + titleField.getText().trim());
+            idField.setText("");
+            titleField.setText("");
+            detailField.setText("");
+            refreshTable();
+        } catch (IllegalArgumentException ex) {
+            showWarning("Cannot add item", ex.getMessage());
+        }
+    }
+
+    private void onBorrow() {
+        String itemId = selectedItemId();
+        if (itemId == null) {
+            return;
+        }
+        String memberId = selectedMemberId();
+        try {
+            controller.borrow(itemId, memberId);
+            setStatus(itemId + " borrowed by " + memberId);
+            refreshTable();
+        } catch (ItemNotAvailableException ex) {
+            showWarning("Cannot borrow", ex.getMessage());
+        } catch (MemberNotFoundException ex) {
+            showWarning("Unknown member", ex.getMessage());
+        }
+    }
+
+    private void onReturn() {
+        String itemId = selectedItemId();
+        if (itemId == null) {
+            return;
+        }
+        try {
+            controller.giveBack(itemId);
+            setStatus(itemId + " returned");
+            refreshTable();
+        } catch (ItemNotAvailableException ex) {
+            showWarning("Cannot return", ex.getMessage());
+        }
+    }
+
+    // ---- helpers ----
+    /** Returns the id of the selected row, or null (after telling the user) if none is selected. */
+    private String selectedItemId() {
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Select a row in the table first.",
+                    "Nothing selected", JOptionPane.INFORMATION_MESSAGE);
+            return null;
+        }
+        return (String) tableModel.getValueAt(row, 0);
+    }
+
+    /** The combo box text looks like "M001 - Nadeesha Perera"; the id is the part before " - ". */
+    private String selectedMemberId() {
+        String text = (String) memberBox.getSelectedItem();
+        return text.split(" - ")[0];
+    }
+
+    private void showWarning(String title, String message) {
+        JOptionPane.showMessageDialog(this, message, title, JOptionPane.WARNING_MESSAGE);
+        setStatus(title + ": " + message);
+    }
+
+    private void setStatus(String text) {
+        statusLabel.setText(" " + text);
+    }
+
+    private void loadMembers() {
+        memberBox.removeAllItems();
+        for (Member member : controller.getMembers()) {
+            memberBox.addItem(member.getMemberId() + " - " + member.getName());
+        }
+    }
     /** Clears the table and adds one row for every item in the library. */
     private void refreshTable() {
         tableModel.setRowCount(0);
-        for (LibraryItem item : library.getItems()) {
+        for (LibraryItem item : controller.getItems()) {    // CHANGED (was: library.getItems())
             tableModel.addRow(new Object[]{
                     item.getId(),
                     item.getTitle(),
                     item.getClass().getSimpleName(),
                     detailOf(item),
-                    item.isBorrowed() ? "On loan" : "Available"});
+                    item.isBorrowed() ? "On loan: " + item.getBorrower().getName() : "Available"});
         }
     }
 
