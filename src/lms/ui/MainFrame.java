@@ -37,6 +37,9 @@ public class MainFrame extends JFrame {
     private final JButton addButton = new JButton("Add Item");
     private final JButton borrowButton = new JButton("Borrow");
     private final JButton returnButton = new JButton("Return");
+    private final JTextField searchField = new JTextField(16);    //NEW
+    private final JButton searchButton = new JButton("Search");     //NEW
+    private final JButton reportButton = new JButton("Loan Report");     //NEW
     private final JLabel statusLabel = new JLabel(" Ready");
 
     public MainFrame(LibraryController controller) {
@@ -58,18 +61,27 @@ public class MainFrame extends JFrame {
 
         wireEvents();  //NEW
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(920, 460);     // CHANGED (was: 820)
+        setSize(1020, 460);     // CHANGED (was: 820)
         setLocationRelativeTo(null); // centre on the screen
         loadMembers();   //NEW
         refreshTable();
     }
 
     // ---- NORTH: heading ----
-    private JLabel createHeading() {
+    private JPanel createHeading() {
         JLabel heading = new JLabel("Library Management System", SwingConstants.CENTER);
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 20f));
         heading.setBorder(BorderFactory.createEmptyBorder(10, 0, 6, 0));
-        return heading;
+
+        JPanel searchBar = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 2));
+        searchBar.add(new JLabel("Search:"));
+        searchBar.add(searchField);
+        searchBar.add(searchButton);
+
+        JPanel north = new JPanel(new BorderLayout());
+        north.add(heading, BorderLayout.NORTH);
+        north.add(searchBar, BorderLayout.CENTER);
+        return north;
     }
 
     // ---- WEST: form ----
@@ -107,6 +119,7 @@ public class MainFrame extends JFrame {
         buttons.add(memberBox);                                       // NEW
         buttons.add(borrowButton);
         buttons.add(returnButton);
+        buttons.add(reportButton);
 
         JPanel south = new JPanel(new BorderLayout());
         south.add(statusLabel, BorderLayout.WEST);
@@ -118,6 +131,10 @@ public class MainFrame extends JFrame {
         addButton.addActionListener(e -> onAdd());
         borrowButton.addActionListener(e -> onBorrow());
         returnButton.addActionListener(e -> onReturn());
+        searchButton.addActionListener(e -> refreshTable());
+        searchField.addActionListener(e -> refreshTable());
+        reportButton.addActionListener(e -> JOptionPane.showMessageDialog(this,
+                controller.loanReport(), "Loan report", JOptionPane.INFORMATION_MESSAGE));
     }
 
     private void onAdd() {
@@ -201,7 +218,7 @@ public class MainFrame extends JFrame {
     /** Clears the table and adds one row for every item in the library. */
     private void refreshTable() {
         tableModel.setRowCount(0);
-        for (LibraryItem item : controller.getItems()) {    // CHANGED (was: library.getItems())
+        for (LibraryItem item : controller.search(searchField.getText())) {    // CHANGED (was: library.getItems())
             tableModel.addRow(new Object[]{
                     item.getId(),
                     item.getTitle(),
